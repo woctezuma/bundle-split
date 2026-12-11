@@ -1,6 +1,9 @@
+import argparse
+
 import cloudscraper
 from bs4 import BeautifulSoup
 
+from src.constants import DEFAULT_BUNDLE_SLUG
 from src.disk_utils import save_bundle_to_disk
 from src.fetch_utils import fetch_bundle_page_with_given_slug
 from src.soup_games import extract_game_items, extract_metadata_for_all_games
@@ -24,5 +27,16 @@ def main(
 
 
 if __name__ == "__main__":
-    bundle_slug = "humble-stand-with-ukraine-bundle"
-    main(bundle_slug)
+    parser = argparse.ArgumentParser(
+        description="Fetch the content of a bundle from gg.deals.",
+    )
+    parser.add_argument(
+        "--bundle",
+        dest="bundle_slug",
+        type=str,
+        default=DEFAULT_BUNDLE_SLUG,
+        help="Bundle slug at gg.deals",
+    )
+    args = parser.parse_args()
+
+    main(args.bundle_slug)

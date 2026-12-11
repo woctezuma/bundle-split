@@ -19,28 +19,32 @@ pip install -r requirements.txt
 
 ## Usage
 
+All scripts accept a `--bundle` argument with the slug of the bundle at GG.deals (e.g. `--bundle humble-stand-with-ukraine-bundle`). It defaults to the "Humble Stand with Ukraine Bundle".
+
 1) To fetch bundle content, run:
 
 ```bash
-python list_bundle_content.py 
+python list_bundle_content.py --bundle <bundle-slug>
 ```
 
 2) To fetch product prices, run:
 
 ```bash
-python list_product_prices.py 
+python list_product_prices.py --bundle <bundle-slug>
 ```
 
 3) To split bundle cost, run:
 
 ```bash
-python split_bundle_cost.py 
+python split_bundle_cost.py --bundle <bundle-slug> --cost <target-cost-in-euros>
 ```
+
+If `--cost` is omitted, the cost of the highest bundle tier is used.
 
 Alternatively, to execute the complete workflow, run:
 
 ```bash
-python run_workflow.py 
+python run_workflow.py --bundle <bundle-slug> [--cost <target-cost-in-euros>]
 ```
 
 ## References
