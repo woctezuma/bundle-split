@@ -5,6 +5,7 @@ import cloudscraper
 import list_bundle_content
 import list_product_prices
 import split_bundle_cost
+from src.constants import DEFAULT_BUNDLE_SLUG
 from src.fetch_utils import fetch_bundle_page_with_given_slug
 from src.tier_utils import fetch_target_cost
 from src.trim_utils import standardize_bundle_slug
@@ -42,7 +43,7 @@ if __name__ == "__main__":
         "--bundle",
         dest="bundle_slug",
         type=str,
-        default="humble-choice-march-2022",
+        default=DEFAULT_BUNDLE_SLUG,
         help="Bundle slug at gg.deals",
     )
     parser.add_argument(

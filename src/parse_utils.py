@@ -1,6 +1,9 @@
+import logging
 from contextlib import suppress
 
 from bs4 import Tag
+
+logger = logging.getLogger(__name__)
 
 
 def get_currency_symbol() -> str:
@@ -23,6 +26,7 @@ def convert_to_float(price_text: str) -> float:
     try:
         price = float(price_text)
     except ValueError:
+        logger.warning("Could not parse %r as a float; defaulting to 0.", price_text)
         price = 0
 
     return price

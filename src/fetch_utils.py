@@ -1,5 +1,13 @@
+import time
+
 import cloudscraper
+import requests
 from bs4 import BeautifulSoup
+
+from src.constants import DEFAULT_BUNDLE_SLUG
+
+MAX_RETRIES: int = 3
+REQUEST_TIMEOUT_IN_SECONDS: float = 10
 
 
 def get_domain_url() -> str:
@@ -25,10 +33,27 @@ def get_product_url(product_href: str) -> str:
 def fetch_html_page(
     url: str,
     scraper: cloudscraper.CloudScraper | None = None,
+    *,
+    max_retries: int = MAX_RETRIES,
+    timeout: float = REQUEST_TIMEOUT_IN_SECONDS,
 ) -> BeautifulSoup:
     if scraper is None:
         scraper = cloudscraper.create_scraper()
-    return BeautifulSoup(scraper.get(url).text, features="html.parser")
+
+    attempt = 0
+    while True:
+        attempt += 1
+        try:
+            response = scraper.get(url, timeout=timeout)
+        except (
+            requests.RequestException,
+            cloudscraper.exceptions.CloudflareException,
+        ):
+            if attempt >= max_retries:
+                raise
+            time.sleep(2 ** (attempt - 1))
+        else:
+            return BeautifulSoup(response.text, features="html.parser")
 
 
 def fetch_bundle_page_with_given_slug(
@@ -46,8 +71,7 @@ def fetch_product_page_with_given_href(
 
 
 def main() -> bool:
-    bundle_slug = "humble-stand-with-ukraine-bundle"
-    fetch_bundle_page_with_given_slug(bundle_slug)
+    fetch_bundle_page_with_given_slug(DEFAULT_BUNDLE_SLUG)
     return True
 
 
