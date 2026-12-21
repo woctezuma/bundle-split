@@ -45,6 +45,7 @@ def fetch_html_page(
         attempt += 1
         try:
             response = scraper.get(url, timeout=timeout)
+            response.raise_for_status()
         except (
             requests.RequestException,
             cloudscraper.exceptions.CloudflareException,
