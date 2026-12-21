@@ -1,7 +1,15 @@
 import math
+import tempfile
+from pathlib import Path
 from unittest import TestCase
+from unittest.mock import Mock, patch
 
-from src.fetch_utils import fetch_product_page_with_given_href
+import pytest
+import requests
+from bs4 import BeautifulSoup
+
+from src.disk_utils import load_prices_from_disk, save_prices_to_disk
+from src.fetch_utils import fetch_html_page
 from src.parse_utils import (
     convert_to_float,
     fix_decimal_convention,
@@ -22,15 +30,59 @@ from src.split_utils import (
 class TestSoupUtilsMethods(TestCase):
     @staticmethod
     def test_price_of_unreleased_product() -> None:
-        # This tests what happens when prices are marked as "Unavailable".
-        # Reference: https://gg.deals/game/in-the-valley-of-gods/
-        href = "/game/in-the-valley-of-gods/"
-        page_soup = fetch_product_page_with_given_href(product_href=href)
+        page_soup = BeautifulSoup(
+            """
+            <div class="game-header-current-prices">
+                <div>
+                    <div class="game-info-price-col">
+                        <a class="game-price-anchor-link" href="/unavailable">
+                            Unavailable
+                        </a>
+                    </div>
+                </div>
+            </div>
+            """,
+            features="html.parser",
+        )
 
         price_items = extract_price_items(page_soup=page_soup)
         metadata = extract_metadata_for_all_prices(price_items=price_items)
 
+        assert len(price_items) == 1
         assert not metadata
+
+
+class TestFetchUtilsMethods(TestCase):
+    def test_http_error_is_raised(self) -> None:
+        response = Mock()
+        response.raise_for_status.side_effect = requests.HTTPError("403 Forbidden")
+        scraper = Mock()
+        scraper.get.return_value = response
+
+        with pytest.raises(requests.HTTPError):
+            fetch_html_page(
+                "https://example.com",
+                scraper=scraper,
+                max_retries=1,
+            )
+
+        response.raise_for_status.assert_called_once_with()
+
+
+class TestDiskUtilsMethods(TestCase):
+    @patch("src.disk_utils.get_price_fname")
+    def test_save_prices_replaces_previous_snapshot(
+        self,
+        get_price_fname_mock: Mock,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            get_price_fname_mock.return_value = str(Path(temp_dir) / "prices.json")
+            save_prices_to_disk({"stale": {"#keyshops": 5.0}}, "bundle")
+            save_prices_to_disk({"current": {"#keyshops": 10.0}}, "bundle")
+
+            prices = load_prices_from_disk("bundle")
+
+        assert prices == {"current": {"#keyshops": 10.0}}
 
 
 class TestParseUtilsMethods(TestCase):
@@ -85,3 +137,37 @@ class TestSplitUtilsMethods(TestCase):
 
         assert get_bundle_value(split_prices) == target_cost
         assert split_prices["game-a"] == split_prices["game-b"]
+
+    def test_split_bundle_cost_preserves_target_with_uneven_prices(self) -> None:
+        ask_prices = {"game-a": 10.0, "game-b": 5.0, "game-c": 2.0}
+        target_cost = 10.0
+
+        split_prices = split_bundle_cost(ask_prices, target_cost, verbose=False)
+
+        assert split_prices == {"game-a": 5.90, "game-b": 2.95, "game-c": 1.15}
+        assert get_bundle_value(split_prices) == target_cost
+
+    def test_split_bundle_cost_scales_with_unrounded_bundle_value(self) -> None:
+        ask_prices = {"game-a": 0.797712803809969}
+        target_cost = 28.62460800678115
+
+        split_prices = split_bundle_cost(ask_prices, target_cost, verbose=False)
+
+        expected_cost = round_price_to_the_closest_cent(target_cost)
+        assert math.isclose(get_bundle_value(split_prices), expected_cost)
+
+    def test_split_bundle_cost_preserves_non_nickel_target(self) -> None:
+        ask_prices = {"game-a": 10.0, "game-b": 5.0, "game-c": 2.0}
+        target_cost = 10.03
+
+        split_prices = split_bundle_cost(ask_prices, target_cost, verbose=False)
+
+        assert get_bundle_value(split_prices) == target_cost
+
+    def test_split_bundle_cost_rejects_zero_bundle_value(self) -> None:
+        with pytest.raises(ValueError, match="Bundle value must be greater than zero"):
+            split_bundle_cost({"game-a": 0.0}, 10.0, verbose=False)
+
+    def test_split_bundle_cost_rejects_negative_target(self) -> None:
+        with pytest.raises(ValueError, match="Target cost must not be negative"):
+            split_bundle_cost({"game-a": 10.0}, -1.0, verbose=False)

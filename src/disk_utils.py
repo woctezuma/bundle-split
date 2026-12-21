@@ -44,13 +44,7 @@ def load_prices_from_disk(bundle_slug: str) -> dict[str, dict[str, float]]:
 
 def save_prices_to_disk(data: dict[str, dict[str, float]], bundle_slug: str) -> None:
     fname = get_price_fname(bundle_slug)
-
-    # Update previous data
-    # Reference: https://docs.python.org/3/library/stdtypes.html#mapping-types-dict
-    updated_data = load_prices_from_disk(bundle_slug)
-    updated_data |= data
-
-    save_json(updated_data, fname)
+    save_json(data, fname)
 
 
 def load_tiers_from_disk(bundle_slug: str) -> list[float]:
